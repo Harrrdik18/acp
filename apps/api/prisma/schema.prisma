@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  TRAINER
+}
+
+enum DoubtStatus {
+  OPEN
+  RESOLVED
+}
+
+enum NotificationType {
+  ANSWER_ON_MY_DOUBT
+  DOUBT_ON_COMPLETED_VIDEO
+  ANSWER_ACCEPTED
+  ANSWER_VERIFIED
+}
+
+model Cohort {
+  id        String         @id @default(cuid())
+  name      String
+  startDate DateTime
+  students  User[]
+  offerings CohortCourse[]
+  doubts    Doubt[]
+}
+
+/// A student belongs to exactly one cohort. Trainers have no cohort; their
+/// scope comes from the CohortCourse offerings they teach.
+model User {
+  id                String          @id @default(cuid())
+  name              String
+  role              Role
+  cohortId          String?
+  cohort            Cohort?         @relation(fields: [cohortId], references: [id])
+  teaches           CohortCourse[]
+  progress          VideoProgress[]
+  doubts            Doubt[]         @relation("DoubtAuthor")
+  answers           Answer[]        @relation("AnswerAuthor")
+  votes             AnswerVote[]
+  notifications     Notification[]
+  verifiedAnswers   Answer[]        @relation("AnswerVerifier")
+  removedDoubts     Doubt[]         @relation("DoubtRemover")
+  removedAnswers    Answer[]        @relation("AnswerRemover")
+
+  @@index([cohortId])
+}
+
+/// Courses are shared catalogue items; several cohorts can run the same course.
+model Course {
+  id        String         @id @default(cuid())
+  title     String
+  videos    Video[]
+  offerings CohortCourse[]
+  doubts    Doubt[]
+}
+
+/// An offering: cohort X runs course Y, taught by trainer Z.
+model CohortCourse {
+  id        String @id @default(cuid())
+  cohortId  String
+  courseId  String
+  trainerId String
+  cohort    Cohort @relation(fields: [cohortId], references: [id])
+  course    Course @relation(fields: [courseId], references: [id])
+  trainer   User   @relation(fields: [trainerId], references: [id])
+
+  @@unique([cohortId, courseId])
+  @@index([trainerId])
+}
+
+model Video {
+  id          String          @id @default(cuid())
+  courseId    String
+  order       Int
+  title       String
+  url         String
+  durationSec Int
+  course      Course          @relation(fields: [courseId], references: [id])
+  progress    VideoProgress[]
+  doubts      Doubt[]
+
+  @@unique([courseId, order])
+}
+
+model VideoProgress {
+  studentId       String
+  videoId         String
+  completedAt     DateTime?
+  lastPositionSec Int       @default(0)
+  student         User      @relation(fields: [studentId], references: [id])
+  video           Video     @relation(fields: [videoId], references: [id])
+
+  @@id([studentId, videoId])
+}
+
+model Doubt {
+  id               String      @id @default(cuid())
+  cohortId         String
+  courseId         String
+  videoId          String
+  /// Copied from Video.order so visibility can be filtered without a join.
+  videoOrder       Int
+  timestampSec     Int
+  authorId         String
+  title            String
+  body             String
+  status           DoubtStatus @default(OPEN)
+  acceptedAnswerId String?     @unique
+  removedAt        DateTime?
+  removedById      String?
+  createdAt        DateTime    @default(now())
+
+  cohort         Cohort         @relation(fields: [cohortId], references: [id])
+  course         Course         @relation(fields: [courseId], references: [id])
+  video          Video          @relation(fields: [videoId], references: [id])
+  author         User           @relation("DoubtAuthor", fields: [authorId], references: [id])
+  removedBy      User?          @relation("DoubtRemover", fields: [removedById], references: [id])
+  acceptedAnswer Answer?        @relation("AcceptedAnswer", fields: [acceptedAnswerId], references: [id])
+  answers        Answer[]       @relation("DoubtAnswers")
+  notifications  Notification[]
+
+  @@index([cohortId, courseId, videoOrder])
+  @@index([videoId, timestampSec])
+}
+
+model Answer {
+  id           String    @id @default(cuid())
+  doubtId      String
+  authorId     String
+  body         String
+  verifiedById String?
+  verifiedAt   DateTime?
+  removedAt    DateTime?
+  removedById  String?
+  createdAt    DateTime  @default(now())
+
+  doubt         Doubt        @relation("DoubtAnswers", fields: [doubtId], references: [id])
+  author        User         @relation("AnswerAuthor", fields: [authorId], references: [id])
+  verifiedBy    User?        @relation("AnswerVerifier", fields: [verifiedById], references: [id])
+  removedBy     User?        @relation("AnswerRemover", fields: [removedById], references: [id])
+  votes         AnswerVote[]
+  acceptedOn    Doubt?       @relation("AcceptedAnswer")
+
+  @@index([doubtId])
+}
+
+model AnswerVote {
+  answerId  String
+  userId    String
+  createdAt DateTime @default(now())
+  answer    Answer   @relation(fields: [answerId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@id([answerId, userId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  doubtId   String
+  message   String
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id])
+  doubt     Doubt            @relation(fields: [doubtId], references: [id])
+
+  @@index([userId, readAt])
+}
