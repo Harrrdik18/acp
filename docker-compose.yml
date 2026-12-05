@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: jopana
+      POSTGRES_PASSWORD: jopana
+      POSTGRES_DB: jopana
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    command: >
+      sh -c "docker-entrypoint.sh postgres &
+             until pg_isready -U jopana; do sleep 1; done;
+             psql -U jopana -tc \"SELECT 1 FROM pg_database WHERE datname='jopana_test'\" | grep -q 1 ||
+             psql -U jopana -c 'CREATE DATABASE jopana_test';
+             wait"
+volumes:
+  pgdata:
