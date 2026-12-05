@@ -1,0 +1,16 @@
+# Render blueprint for the API. The web app deploys separately to Vercel (apps/web).
+services:
+  - type: web
+    name: jopana-peer-learning-api
+    runtime: node
+    rootDir: .
+    buildCommand: npm ci --include=dev && npm run build -w apps/api
+    startCommand: npm run start -w apps/api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # Neon connection string
+      - key: SESSION_SECRET
+        generateValue: true
