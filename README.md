@@ -4,8 +4,7 @@ Students in a cohort ask doubts pinned to a **course → video → timestamp**, 
 
 - **Live app:** `<add Vercel URL>` (the API runs as a Vercel serverless function, so the first request after a quiet period can take a second or two)
 - **Product note:** [PRODUCT_NOTE.md](PRODUCT_NOTE.md)
-- **New to Prisma?** [docs/PRISMA_GUIDE.md](docs/PRISMA_GUIDE.md) maps every query in this project to the SQL it runs
-- **Walkthrough video:** `<add link>` ([script](docs/VIDEO_SCRIPT.md))
+- **Walkthrough video:** `<add link>`
 
 ## Quick start (local)
 
