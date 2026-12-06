@@ -3,11 +3,15 @@ import { Link } from "react-router-dom";
 import { api, fmtTime, type CourseItem, type Me } from "../api/client";
 import { PageHeader, ProgressBar, Skeleton } from "../components/ui";
 import { Icon } from "../components/Icon";
+import { useHelpFeed } from "./Help";
 
 /** Student home: courses in my cohort, progress, and which videos are unlocked. */
 export function Home({ me }: { me: Me }) {
   const { data: courses = [], isLoading } = useQuery({ queryKey: ["courses"], queryFn: () => api<CourseItem[]>("/courses") });
   const firstName = me.name.split(" ")[0];
+  const help = useHelpFeed(me).data;
+  const waiting = help?.doubts.length ?? 0;
+  const unanswered = help?.doubts.filter((d) => d._count.answers === 0).length ?? 0;
 
   // "Continue" = the first unlocked, not-yet-completed video across courses.
   const next = courses
@@ -35,6 +39,26 @@ export function Home({ me }: { me: Me }) {
             </div>
           </div>
           <Icon name="chevron" className="h-5 w-5 text-brand-100" />
+        </Link>
+      )}
+
+      {waiting > 0 && (
+        <Link
+          to="/help"
+          className="mb-5 flex items-center gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-3 text-orange-900 transition hover:bg-orange-100"
+        >
+          <span className="rounded-xl bg-orange-500 p-2 text-white">
+            <Icon name="hand" className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1 text-sm">
+            <div className="font-semibold">
+              {waiting} peer{waiting === 1 ? " needs" : "s need"} help on lessons you've finished
+            </div>
+            <div className="text-xs text-orange-800/80">
+              {unanswered > 0 ? `${unanswered} with no answer yet. ` : ""}A 1-minute answer could unblock them.
+            </div>
+          </div>
+          <Icon name="chevron" className="h-5 w-5 text-orange-400" />
         </Link>
       )}
 

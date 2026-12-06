@@ -9,6 +9,7 @@ import { acceptAnswer, createAnswer, setVerified, toggleVote } from "../services
 import { removeAnswer, removeDoubt, trainerQueue } from "../services/moderation.js";
 import { listNotifications, markRead } from "../services/notifications.js";
 import { completeVideo, getVideo, listCourses, savePosition } from "../services/progress.js";
+import { helpFeed } from "../services/help.js";
 
 export const router = Router();
 
@@ -140,6 +141,10 @@ router.get("/trainer/queue", requireTrainer, async (req, res) => {
   const courseId = id.optional().parse(req.query.courseId);
   res.json(await trainerQueue(me(req), courseId));
 });
+
+// ---------- "You can help" feed (Part B) ----------
+
+router.get("/help", requireStudent, async (req, res) => res.json(await helpFeed(me(req))));
 
 // ---------- notifications ----------
 

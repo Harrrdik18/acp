@@ -8,6 +8,7 @@ import {
   visibleDoubtWhere,
 } from "../lib/access/visibility.js";
 import { notifyNewDoubt } from "./notifications.js";
+import { helperBadge, verifiedCounts } from "./help.js";
 
 export type DoubtFilters = {
   courseId?: string;
@@ -93,9 +94,13 @@ export async function getDoubt(user: SessionUser, doubtId: string, db: Tx = pris
     },
   });
 
+  // Part B: Trusted helper badge, earned through trainer-verified answers.
+  const helpers = await verifiedCounts(db, doubt.answers.map((a) => a.author.id));
+
   const answers = doubt.answers
     .map(({ votes, _count, ...a }) => ({
       ...a,
+      author: { ...a.author, ...helperBadge(helpers.get(a.author.id) ?? 0) },
       voteCount: _count.votes,
       votedByMe: votes.length > 0,
       accepted: a.id === doubt.acceptedAnswerId,

@@ -18,6 +18,7 @@ export function DoubtDetailPage({ me }: { me: Me }) {
     qc.invalidateQueries({ queryKey: ["doubts"] });
     qc.invalidateQueries({ queryKey: ["trainerQueue"] });
     qc.invalidateQueries({ queryKey: ["hotspots"] });
+    qc.invalidateQueries({ queryKey: ["help"] });
   };
   const act = useMutation({
     mutationFn: ({ path, method = "POST", payload }: { path: string; method?: string; payload?: unknown }) =>
@@ -221,6 +222,7 @@ function AnswerCard({
           <span className="text-xs text-slate-500">
             <span className="font-medium text-slate-700">{a.author.name.replace(/\s*\(.*\)/, "")}</span> · {timeAgo(a.createdAt)}
           </span>
+          <HelperBadge author={a.author} />
           <span className="flex-1" />
           {canAccept && (
             <button className="btn-soft btn-sm" onClick={onAccept}>
@@ -242,4 +244,22 @@ function AnswerCard({
       </div>
     </div>
   );
+}
+
+/** Part B: recognition comes from trainer verification, not popularity. */
+function HelperBadge({ author }: { author: AnswerItem["author"] }) {
+  if (author.role === "TRAINER") return null;
+  if (author.trustedHelper)
+    return (
+      <span className="chip bg-violet-50 text-violet-700 ring-1 ring-violet-200" title={`${author.verifiedCount} answers verified by trainers`}>
+        <Icon name="shield" className="h-3 w-3" /> Trusted helper
+      </span>
+    );
+  if (author.verifiedCount > 0)
+    return (
+      <span className="chip bg-slate-100 text-slate-600" title="Answers verified by trainers">
+        {author.verifiedCount} verified
+      </span>
+    );
+  return null;
 }

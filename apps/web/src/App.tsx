@@ -8,6 +8,7 @@ import { VideoPlayer } from "./pages/VideoPlayer";
 import { DoubtDetailPage } from "./pages/DoubtDetail";
 import { TrainerDashboard } from "./pages/TrainerDashboard";
 import { NotificationBell } from "./components/NotificationBell";
+import { Help, useHelpFeed } from "./pages/Help";
 import { Avatar } from "./components/ui";
 import { Icon, type IconName } from "./components/Icon";
 
@@ -40,6 +41,7 @@ export function App() {
   const { data: me, isLoading } = useMe();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const helpCount = useHelpFeed(me).data?.doubts.length ?? 0;
 
   if (isLoading)
     return (
@@ -65,6 +67,7 @@ export function App() {
   const tabs: { to: string; label: string; icon: IconName; end?: boolean; count?: number }[] = [
     { to: "/", label: me.role === "TRAINER" ? "Dashboard" : "My courses", icon: me.role === "TRAINER" ? "home" : "book", end: true },
     { to: "/doubts", label: me.role === "TRAINER" ? "All doubts" : "Cohort doubts", icon: "users" },
+    ...(me.role === "STUDENT" ? [{ to: "/help", label: "You can help", icon: "hand" as IconName, count: helpCount }] : []),
   ];
 
   return (
@@ -125,6 +128,7 @@ export function App() {
         <Routes>
           <Route path="/" element={me.role === "TRAINER" ? <TrainerDashboard /> : <Home me={me} />} />
           <Route path="/doubts" element={<CohortFeed me={me} />} />
+          {me.role === "STUDENT" && <Route path="/help" element={<Help me={me} />} />}
           <Route path="/doubts/:id" element={<DoubtDetailPage me={me} />} />
           <Route path="/video/:id" element={<VideoPlayer me={me} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
