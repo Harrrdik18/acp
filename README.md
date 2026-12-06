@@ -2,7 +2,7 @@
 
 Students in a cohort ask doubts pinned to a **course → video → timestamp**, answer and upvote each other, and accept the most helpful answer. Trainers verify answers and moderate. The rules about who can see what are **enforced in the API and data layer**.
 
-- **Live app:** `<add Vercel URL>` (the API runs on Render's free tier, so the first request after it has been idle can take about 30s)
+- **Live app:** `<add Vercel URL>` (the API runs as a Vercel serverless function, so the first request after a quiet period can take a second or two)
 - **Product note:** [PRODUCT_NOTE.md](PRODUCT_NOTE.md)
 - **New to Prisma?** [docs/PRISMA_GUIDE.md](docs/PRISMA_GUIDE.md) maps every query in this project to the SQL it runs
 - **Walkthrough video:** `<add link>` ([script](docs/VIDEO_SCRIPT.md))
@@ -46,8 +46,18 @@ Open the web app and pick a user in the switcher. There are no passwords; all da
 
 ```
 React SPA (Vite) ──/api, cookie──► Express 5 ──► requireUser ──► services/ ──► lib/access/visibility.ts ──► Prisma ──► Postgres
-     Vercel           (Vercel rewrite)            Render                                                           Neon
+  Vercel (web)        (Vercel rewrite)        Vercel (API function)                                                Neon
 ```
+
+### Deployment (Vercel, from GitHub)
+One repo, two Vercel projects, one Neon database:
+
+| Project | Root directory | Framework | Notes |
+|---|---|---|---|
+| `jopana-api` | `apps/api` | Other | `api/index.ts` exports the Express app as a single serverless function; `apps/api/vercel.json` routes every path to it. Build: `prisma generate && prisma migrate deploy && tsx prisma/seed.ts`. |
+| `jopana-web` | `apps/web` | Vite | `apps/web/vercel.json` rewrites `/api/*` to the API project, so the browser only ever talks to one origin. |
+
+API environment variables: `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct, used by migrations), both injected by connecting Neon in the project's **Storage** tab, plus `SESSION_SECRET`. Every push to `master` redeploys both projects.
 
 | Concern | Choice |
 |---|---|
@@ -55,7 +65,7 @@ React SPA (Vite) ──/api, cookie──► Express 5 ──► requireUser ─
 | API | Express 5, TypeScript, zod validation |
 | Data | PostgreSQL with the Prisma ORM |
 | Auth | User switcher → `POST /api/session` sets a signed **httpOnly JWT cookie** (`jose`). Identity is read **only** from that cookie, never from params or body. |
-| Same origin | Vercel rewrites `/api/*` to Render, and the Vite dev server proxies `/api` locally. The cookie stays first-party (`SameSite=Lax`), so no CORS setup is needed and mobile Safari doesn't block it as a third-party cookie. |
+| Same origin | The web project rewrites `/api/*` to the API project on Vercel, and the Vite dev server proxies `/api` locally. The cookie stays first-party (`SameSite=Lax`), so no CORS setup is needed and mobile Safari doesn't block it as a third-party cookie. |
 | Notifications | `Notification` rows written in the same transaction as the triggering event. The client polls every 20s. |
 | Tests | Vitest + Supertest. HTTP-level tests with real cookies against a real Postgres, re-seeded per test file. |
 
@@ -144,7 +154,7 @@ curl -b j $API/api/doubts/dbt_news2_score    # video not reached → 404
 - **Courses are shared across cohorts, and trainers are assigned per cohort-course offering.** This models the "same course, another cohort" case from the brief directly.
 - **Soft delete for moderation.** Trainers still see removed items, greyed out, for audit. Students never do.
 - **Polling instead of WebSockets or SSE** for notifications. It's simple and robust on free hosting. SSE would be the upgrade.
-- **The seed resets on every API deploy,** which keeps the demo predictable. Don't do this in production.
+- **The seed resets on every API deploy** (preview deploys share the same Neon database), which keeps the demo predictable. Don't do this in production.
 - **Helper recognition is tied to trainer verification, not votes.** In a clinical setting popularity is not correctness. The threshold (2 verified answers) is one constant, `TRUSTED_HELPER_THRESHOLD` in `services/help.ts`.
 - **Accepting an answer is final for now.** The asker can switch to a different answer, but there is no un-accept.
 
